@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="icono-cotea-512.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="bebederos.css">
 <style>
 .fila-botones{display:grid;grid-template-columns:3fr 2fr;gap:10px}
 .fila-botones .btn{font-size:18px;line-height:1.15}
@@ -62,6 +63,22 @@
 .filtro-botones{display:flex;gap:8px;margin-top:10px}
 .filtro-botones button{flex:1;min-height:44px;border-radius:10px;border:2px solid var(--linea);background:#fff;font-weight:700}
 #leyenda{bottom:calc(160px + env(safe-area-inset-bottom))}
+#btn-escanear{bottom:calc(440px + env(safe-area-inset-bottom));background:var(--pino);color:#fff;font-size:30px}
+#escaner{position:absolute;inset:0;z-index:1300;background:#000;display:flex;flex-direction:column}
+#esc-video{flex:1;width:100%;object-fit:cover;background:#111}
+#esc-marco{position:absolute;left:50%;top:40%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border:4px solid #fff;border-radius:18px;
+  box-shadow:0 0 0 2000px rgba(0,0,0,.35);pointer-events:none}
+#esc-pie{background:var(--fondo);padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+#esc-pie p{margin:0 0 8px;font-weight:600}
+#esc-num{width:100%;font-size:24px;font-weight:800;text-align:center;padding:10px;border:2px solid var(--linea);border-radius:12px;margin-bottom:8px}
+#beb-botones{display:grid;gap:10px;margin:12px 0}
+#beb-botones .btn{justify-content:flex-start;font-size:21px}
+#beb-botones .lleno{background:#2F8F3A} #beb-botones .medio{background:#C98A00} #beb-botones .vacio{background:#C62828}
+#beb-nombre{color:var(--suave);font-weight:600;margin:-2px 0 6px}
+#beb-estado{font-size:19px}
+#beb-ultima,#beb-dura{color:var(--suave);font-size:15px;margin:2px 0}
+#beb-dist{font-weight:700;margin:10px 0 0;padding:8px 10px;border-radius:10px}
+#beb-dist.beb-cerca{background:#E3EFE4;color:var(--pino-o)} #beb-dist.beb-lejos{background:#FFF1D6;color:#7A4A00}
 </style>
 </head>
 <body>
@@ -108,6 +125,7 @@
   </div>
   <div id="mapa"></div>
   <div id="alerta" role="alert" hidden></div>
+  <button id="btn-escanear" class="flotante" aria-label="Escanear la pegatina de un bebedero">📷</button>
   <button id="btn-hoy" class="flotante" aria-label="Hoy se puede cazar y calendario">📅</button>
   <button id="btn-filtro" class="flotante" aria-label="Elegir qué puntos se ven">⋮</button>
   <button id="btn-leyenda" class="flotante" aria-label="Ver leyenda">🗺️</button>
@@ -139,8 +157,41 @@
     <label class="opcion"><input type="checkbox" id="opc-pantalla" checked> Mantener la pantalla encendida durante la jornada (recomendado; gasta más batería)</label>
     <button id="jornada-cancelar" class="btn claro" style="min-height:52px;margin-top:4px">Cancelar</button>
   </div>
+  <div id="escaner" hidden>
+    <video id="esc-video" playsinline muted></video>
+    <div id="esc-marco"></div>
+    <div id="esc-pie">
+      <p>📷 Apunta a la pegatina del bebedero. O escribe su número:</p>
+      <input id="esc-num" inputmode="numeric" maxlength="5" placeholder="Nº de la pegatina" aria-label="Número de la pegatina">
+      <p id="esc-error" class="error" role="alert"></p>
+      <div class="fila-botones"><button id="esc-abrir" class="btn">Abrir</button><button id="esc-cerrar" class="btn claro">Cancelar</button></div>
+    </div>
+  </div>
+  <div id="hoja-beb" class="hoja-abajo" hidden>
+    <h2 id="beb-titulo">💧 Bebedero</h2>
+    <div id="beb-nombre"></div>
+    <div id="beb-estado" class="beb-estado"></div>
+    <div id="beb-ultima"></div>
+    <div id="beb-dura"></div>
+    <div id="beb-dist"></div>
+    <div id="beb-botones">
+      <button class="btn lleno" data-estado="lleno">🟢 Lo he llenado</button>
+      <button class="btn medio" data-estado="medio">🟡 Estaba a medias</button>
+      <button class="btn vacio" data-estado="vacio">🔴 Estaba vacío</button>
+    </div>
+    <p id="beb-error" class="error" role="alert"></p>
+    <div class="fila-botones"><button id="beb-ver" class="btn claro" style="min-height:52px">Ver en el mapa</button><button id="beb-cancelar" class="btn claro" style="min-height:52px">Cancelar</button></div>
+  </div>
+  <div id="hoja-alta" class="hoja-abajo" hidden>
+    <h2 id="alta-titulo">🏷️ Pegatina</h2>
+    <p>Esta pegatina todavía no es de ningún bebedero. Si la acabas de pegar, da de alta el bebedero en el sitio donde estás.</p>
+    <div class="pila">
+      <button id="alta-crear" class="btn">💧 Dar de alta el bebedero aquí</button>
+      <button id="alta-cancelar" class="btn claro">Cancelar</button>
+    </div>
+  </div>
   <div id="hoja" hidden>
-    <h2>📍 Marcar punto aquí</h2>
+    <h2 id="hoja-titulo">📍 Marcar punto aquí</h2>
     <p id="hoja-pos"></p>
     <div id="hoja-tipos"></div>
     <input id="hoja-nombre" placeholder="Nombre (opcional), ej.: bebedero del pinar" maxlength="60">
@@ -155,9 +206,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comun-v6.js"></script>
+<script src="jsqr.js"></script>
+<script src="comun-v7.js"></script>
 <script src="companeros.js"></script>
 <script src="temporada.js"></script>
-<script src="cazador-v8.js"></script>
+<script src="bebederos.js"></script>
+<script src="cazador-v9.js"></script>
 </body>
 </html>
