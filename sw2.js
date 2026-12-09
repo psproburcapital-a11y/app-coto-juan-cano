@@ -1,9 +1,10 @@
-/* Service worker v2: la app se abre aunque no haya cobertura.
-   Siempre intenta la red primero (así las actualizaciones llegan al momento)
+/* Service worker v3: la app se abre aunque no haya cobertura.
+   Siempre pregunta al servidor si hay versión nueva (sin fiarse de copias de hace unos minutos)
    y, si no hay señal, usa la última copia guardada en el móvil. */
-const CACHE_APP = 'coto-app-v2', CACHE_MAPA = 'coto-mapa-v1', MAX_TESELAS = 3000;
+const CACHE_APP = 'coto-app-v3', CACHE_MAPA = 'coto-mapa-v1', MAX_TESELAS = 3000;
 const BASICOS = [
-  'app.html', 'app.css', 'comun-v3.js', 'companeros.js', 'cazador-v4.js', 'app.webmanifest', 'icono-192.png', 'icono-512.png',
+  'app.html', 'app.css', 'bebederos-v2.css', 'jsqr.js', 'comun-v7.js', 'companeros.js', 'temporada.js', 'bebederos.js', 'cazador-v10.js',
+  'app.webmanifest', 'icono-cotea-192.png', 'icono-cotea-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js',
@@ -28,7 +29,9 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(cacheName);
     try {
-      const res = await fetch(req);
+      // archivos de la app: se revalidan siempre con el servidor para que las actualizaciones lleguen al momento
+      const propio = u.origin === self.location.origin;
+      const res = await fetch(propio ? new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : req);
       if (res && (res.ok || res.type === 'opaque')) {
         cache.put(req, res.clone());
         if (esTesela) recortar(cache);
